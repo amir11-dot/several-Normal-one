@@ -1,151 +1,70 @@
-(()=>{
+document.addEventListener('DOMContentLoaded',()=>{
 'use strict';
-const $=id=>document.getElementById(id);
-const app=$('app');
-const lessons=DB.lessons;
-const byId=Object.fromEntries(lessons.map(x=>[x.id,x]));
-const qBy=id=>DB.questions.filter(q=>q.topic===id);
-const pastOnly=DB.questions.filter(q=>q.paper);
-const extraOnly=DB.questions.filter(q=>!q.paper);
-const examPapers=DB.papers.filter(p=>pastOnly.some(q=>q.paper===p.id));
-const e=s=>String(s??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
-const memoryStore={};
-const get=k=>{if(Object.prototype.hasOwnProperty.call(memoryStore,k))return memoryStore[k];try{return JSON.parse(localStorage.getItem('normalone-several:'+k))}catch(ex){return null}};
-const put=(k,v)=>{memoryStore[k]=v;try{localStorage.setItem('normalone-several:'+k,JSON.stringify(v))}catch(ex){}};
-const best=k=>get('best:'+k);
-const attempt=k=>get('attempt:'+k)||{answers:{},submitted:false};
-const doneCount=()=>lessons.filter(l=>attempt('lesson:'+l.id).submitted).length;
-const scopeQuestions=(scope)=>{
- if(scope.startsWith('lesson:'))return qBy(scope.slice(7));
- if(scope.startsWith('past:'))return pastOnly.filter(q=>q.paper===scope.slice(5));
- if(scope==='mock:a')return lessons.flatMap(l=>extraOnly.filter(q=>q.topic===l.id).slice(0,2));
- if(scope==='mock:b')return lessons.flatMap(l=>[...extraOnly.filter(q=>q.topic===l.id).slice(-1),...pastOnly.filter(q=>q.topic===l.id).slice(0,1)]);
- return [];
-};
-const scopeLabel=scope=>scope.startsWith('lesson:')?'Lesson quiz':scope.startsWith('past:')?'Digital past exam':'Several Variables mock exam';
-const sourceTag=q=>q.paper?`${q.year==='Year not shown'?'Year not shown':q.year} · ${q.number||'Exam question'}`:'Lecture practice';
-const currentCourseProgress=()=>Math.round(doneCount()/lessons.length*100);
-function updateSidebar(){
- $('lesson-links').innerHTML=lessons.map((l,i)=>`<a href="#/lesson/${l.id}" data-lesson="${l.id}"><span class="number">${String(i+1).padStart(2,'0')}</span><span>${e(l.title)}</span>${attempt('lesson:'+l.id).submitted?'<span class="check">✓</span>':''}</a>`).join('');
- $('done-label').textContent=`${doneCount()} / 10`;
- $('done-bar').style.width=currentCourseProgress()+'%';
- let route=(location.hash||'#/home').slice(2),kind=route.split('/')[0],id=route.split('/')[1];
- document.querySelectorAll('[data-nav],[data-lesson]').forEach(x=>x.classList.remove('active'));
- if(kind==='lesson')document.querySelector(`[data-lesson="${id}"]`)?.classList.add('active');
- else $('sidebar').querySelector(`[data-nav="${kind==='past-exams'||kind==='paper'?'past':kind==='mocks'||kind==='mock'?'mock':kind}"]`)?.classList.add('active');
-}
-const header=(title,desc,tag='SEVERAL VARIABLES')=>`<div class="eyebrow">${e(tag)}</div><h1 class="section-title">${e(title)}</h1><p class="lede">${e(desc)}</p>`;
-const stat=(num,text)=>`<div class="stat"><b>${num}</b><small>${e(text)}</small></div>`;
-function card(l,index){
- const q=qBy(l.id),pc=pastOnly.filter(x=>x.topic===l.id).length;
- return `<article class="lesson-card"><div class="card-top"><span>LESSON ${String(index+1).padStart(2,'0')}</span><span>${attempt('lesson:'+l.id).submitted?'<b class="done-symbol">✓ FINISHED</b>':'RULES + QUIZ'}</span></div><h3>${e(l.title)}</h3><p>${e(l.skills.slice(0,2).join(' · '))}</p><div class="card-foot"><span>${DB.rules[l.id].core.length+DB.rules[l.id].key.length} rules · ${q.length} questions (${pc} past)</span><a href="#/lesson/${l.id}">Open lesson →</a></div></article>`;
-}
-function home(){
- app.innerHTML=`<section class="hero"><div><div class="eyebrow">MATHEMATICS 3 / PART ONE</div><h1>Normal One.<br>Several Variables.</h1><div class="slogan-home" lang="ar" dir="rtl">يارب نعدي والزمالك ياخد السادسه</div><p>Only the rules you need, followed by digital questions. No long lesson explanations or PDF links.</p><div class="hero-actions"><a href="#/lessons" class="btn light">Browse all 10 lessons</a><a href="#/past-exams" class="btn light">Digital past exams</a></div></div><div class="hero-progress"><strong>${currentCourseProgress()}%</strong><small>LESSONS COMPLETED</small></div></section>
- <section class="stats">${stat('10','Several Variables lectures')}${stat('50','Digitized past-paper questions')}${stat('33','Lecture-based questions')}${stat('5','Digital exam sets')}</section>
- <div class="head-row"><div><h2>Rules → Questions</h2><p class="subtle">Select a lecture. Each page has formulas and then a graded quiz.</p></div><a href="#/lessons" class="tiny-link">All lesson names →</a></div>
- <div class="lesson-grid">${lessons.map(card).join('')}</div>
- <div class="alert"><strong>How grading works:</strong> choose one answer for every question and submit when you're finished. Your score and explanations appear only after submission. Past-paper years are shown when identified in the original uploads.</div>`;
- $('breadcrumb').textContent='Overview / Several Variables';
-}
-function lessonsIndex(){
- app.innerHTML=header('Lesson names','All 10 Several Variables lectures. Open any lesson to see the rules and solve its quiz.','COURSE CONTENTS')+
- `<input class="search-input" id="lesson-search" placeholder="Find a lesson: Green, spherical, Stokes…" aria-label="Search lesson names">
- <div class="lesson-index" id="lesson-list">${lessons.map((l,i)=>`<a class="index-row" href="#/lesson/${l.id}" data-search="${e((l.title+' '+l.skills.join(' ')).toLowerCase())}"><span class="index-n">${String(i+1).padStart(2,'0')}</span><span><strong>${e(l.title)}</strong><small>${DB.rules[l.id].core.length+DB.rules[l.id].key.length} rules · ${qBy(l.id).length} digital questions</small></span><span class="index-right">${attempt('lesson:'+l.id).submitted?'✓ Completed':'Open →'}</span></a>`).join('')}</div>`;
- $('breadcrumb').textContent='Courses / Lesson names';
-}
-function ruleSheet(l){
- const r=DB.rules[l.id];
- return `<section class="white-panel" id="rules"><div class="section-head"><div><div class="eyebrow">SECTION 01 / FORMULA SHEET</div><h2>Rules &amp; formulas</h2><p>Rules extracted from the uploaded lecture material. No lesson narrative.</p></div><span class="count-pill">${r.core.length+r.key.length} KEY RULES</span></div>
- <div class="formula-grid">${r.core.map((x,i)=>`<div class="formula-card"><div class="formula-top"><span class="formula-index">${String(i+1).padStart(2,'0')}</span><h3>${e(x.title)}</h3></div><div class="formula-view" title="Selectable mathematics — not an image">${x.mathml}</div><div class="math-hint" hidden>↔ Scroll to see the complete formula</div><div class="tip"><strong>Apply / remember: </strong>${e(x.tip)}</div></div>`).join('')}</div>
- <h3 class="rules-title">Conditions, special cases &amp; exam rules</h3>
- <div class="rule-list">${r.key.map(x=>`<div class="rule-row"><strong>${e(x.title)}</strong><span>${e(x.text)}</span></div>`).join('')}</div>
- <div class="rule-footer"><strong>Ready?</strong> The quiz below contains lecture practice and digitized exam questions. Your correct answers stay hidden until submission.</div></section>`;
-}
-function renderQuestions(scope,qs){
- const st=attempt(scope),count=qs.filter(q=>st.answers[q.id]!==undefined).length,completed=st.submitted;
- const correct=completed?qs.filter(q=>st.answers[q.id]===q.answer).length:0;
- const pct=completed?Math.round(correct/Math.max(qs.length,1)*100):0;
- let result=completed?`<section class="result-panel" id="grade"><div class="result-number"><b>${pct}%</b><small>${correct}/${qs.length} marks</small></div><div><div class="eyebrow">SUBMITTED · ANSWERS CHECKED</div><h2>${pct>=85?'Great work!':pct>=60?'Good progress':'Review your mistakes'}</h2><p>Your score is ${correct} out of ${qs.length}. Correct answers and explanations are now shown below. You can retake the quiz to improve your best mark.</p><div class="action-row"><button type="button" class="btn outline" data-retake="${e(scope)}">↻ Retake</button></div></div></section>`:'';
- const rows=qs.map((q,i)=>{
-  const chosen=st.answers[q.id],isCorrect=chosen===q.answer;
-  const opts=q.options.map((opt,k)=>`<label class="choice ${chosen===k?'selected':''} ${completed&&k===q.answer?'correct':''} ${completed&&chosen===k&&chosen!==q.answer?'wrong':''}"><input type="radio" name="question-${i}" data-answer="${e(scope)}" data-qid="${e(q.id)}" value="${k}" ${chosen===k?'checked':''} ${completed?'disabled':''}><span class="letter">${'ABCD'[k]}.</span><span>${e(opt)}</span></label>`).join('');
-  return `<article class="question-card"><div class="q-top"><span>QUESTION ${String(i+1).padStart(2,'0')} / ${qs.length}</span><span class="source-tag">${e(sourceTag(q))}</span></div><h3>${e(q.question)}</h3><div class="choices">${opts}</div>${completed?`<div class="result-explain ${isCorrect?'':'error'}"><b>${isCorrect?'✓ Correct':'✕ Incorrect'} · Answer ${'ABCD'[q.answer]}</b><div>${e(q.explanation)}</div></div>`:''}</article>`;
- }).join('');
- return `<div class="quiz-progress" id="quiz-progress"><div class="quiz-progress-line"><span>${completed?'Submitted':`Answered ${count} of ${qs.length}`}</span><span>${completed?`${correct}/${qs.length} correct`:`${Math.round(count/Math.max(qs.length,1)*100)}% complete`}</span></div><div class="progress-track"><span style="width:${completed?100:Math.round(count/Math.max(qs.length,1)*100)}%"></span></div></div>${result}<div class="question-list">${rows}</div><div class="submit-row">${completed?`<span class="muted">Your exam was submitted. Corrections are visible above.</span><button type="button" class="btn outline" data-retake="${e(scope)}">↻ Try again</button>`:`<span class="muted" id="submit-note">Answer every question before submitting. Nothing is graded until you submit.</span><button type="button" class="btn main" data-submit="${e(scope)}" ${count<qs.length?'disabled':''}>Submit answers &amp; show grade →</button>`}</div>`;
-}
-function lesson(id){
- const l=byId[id];if(!l){home();return}const i=lessons.indexOf(l),qs=qBy(id),p=pastOnly.filter(q=>q.topic===id).length;
- app.innerHTML=`<a class="floating-back" href="#/lessons">← All lesson names</a><section class="banner"><div><div class="eyebrow">SEVERAL VARIABLES · LESSON ${String(i+1).padStart(2,'0')} / 10</div><h1>${e(l.title)}</h1><p>${e(l.skills.join(' · '))}</p></div><div class="banner-links"><a href="#rules" data-jump="rules">Rules ↓</a><a href="#quiz" data-jump="quiz">Questions ↓</a></div></section>
- ${ruleSheet(l)}
- <section class="white-panel" id="quiz"><div class="section-head"><div><div class="eyebrow">SECTION 02 / AFTER THE RULES</div><h2>Lesson quiz</h2><p>${qs.length} digital questions · ${p} from previous exams, ${qs.length-p} lecture-based.</p></div><span class="count-pill">${qs.length} QUESTIONS</span></div><div class="quiz-note">Complete all questions, then click <b>Submit answers</b> to see your grade and solutions. Previous-exam source labels include the year when known.</div>${renderQuestions('lesson:'+id,qs)}</section>
- <div class="action-row"><a class="btn outline" href="#/lessons">← Lesson index</a>${lessons[i+1]?`<a class="btn main" href="#/lesson/${lessons[i+1].id}">Next lesson →</a>`:`<a class="btn main" href="#/mocks">Start Several Variables mock →</a>`}</div>`;
- $('breadcrumb').textContent='Lessons / '+l.title;
-}
-function pastExams(){
- app.innerHTML=header('Digital past exams','Several Variables questions from your uploaded exam papers. Choose your answers, submit the full digital set, and then see your score.','PAST PAPERS / SEVERAL VARIABLES')+
- `<div class="alert"><b>Several Variables questions only.</b> Some digital sets are selections from larger Math 3 papers, not full reproductions. The undated Electrical paper is labelled “Year not shown” rather than assigned a year.</div><section class="cards-three">${examPapers.map(p=>{
-  const n=scopeQuestions('past:'+p.id).length,s=best('past:'+p.id);
-  return `<article class="paper-card"><span class="badge">${e(p.year)}</span><h3>${e(p.title)}</h3><p>Multiple-choice, single submission, answer key and explanations after grading.</p><div class="question-count">${n} questions · 1 mark each${s?` · Best ${s.correct}/${s.total}`:''}</div><a class="btn main" href="#/paper/${p.id}">${attempt('past:'+p.id).submitted?'Review / retake':'Start digital exam'} →</a></article>`;
- }).join('')}</section>`;
- $('breadcrumb').textContent='Exams / Digital past exams';
-}
-function mocks(){
- const configs=[{id:'a',name:'Practice Exam A',desc:'20 questions, two lecture-based questions from each of the 10 lessons.'},{id:'b',name:'Practice Exam B',desc:'20 questions, a mixed selection from all 10 lessons, including previous exam questions.'}];
- app.innerHTML=header('Several Variables practice exams','Two full-part digital exams. All questions and grades stay inside this site.','MOCK EXAM CENTRE')+
- `<div class="cards-three">${configs.map(c=>{const s=best('mock:'+c.id);return `<article class="mock-card"><span class="count-pill">SEVERAL VARIABLES</span><h3>${c.name}</h3><p>${c.desc}</p><div class="question-count">${scopeQuestions('mock:'+c.id).length} multiple-choice questions${s?` · Best ${s.correct}/${s.total}`:''}</div><a class="btn main" href="#/mock/${c.id}">${attempt('mock:'+c.id).submitted?'Review / retake':'Begin exam'} →</a></article>`}).join('')}</div><div class="alert">All questions use the same marking rule: 1 mark per question, with full corrections after final submission.</div>`;
- $('breadcrumb').textContent='Exams / Practice exams';
-}
-function examScreen(scope){
- const qs=scopeQuestions(scope);if(!qs.length){pastExams();return}
- const p=scope.startsWith('past:')?examPapers.find(x=>x.id===scope.slice(5)):null;
- const title=scope.startsWith('past:')?p.title:scope==='mock:a'?'Several Variables — Practice Exam A':'Several Variables — Practice Exam B';
- const type=scope.startsWith('past:')?'Digitized past paper':'Practice final exam';
- app.innerHTML=`<a class="floating-back" href="#/${p?'past-exams':'mocks'}">← All ${p?'past papers':'practice exams'}</a><section class="test-banner"><div class="eyebrow">NORMAL ONE · ${e(type.toUpperCase())}</div><h1>${e(title)}</h1><div class="tag-row"><span>${qs.length} Questions</span><span>1 mark / question</span>${p?`<span>${e(p.year)}</span>`:''}</div><p>Answer every question first. Correct choices and your final grade are hidden until submission.</p></section><section class="white-panel" id="quiz"><div class="section-head"><div><h2>Your digital exam</h2><p>Once submitted, your choices are marked and solutions shown.</p></div><span class="count-pill">${qs.length} MARKS</span></div>${renderQuestions(scope,qs)}</section>`;
- $('breadcrumb').textContent='Assessment / '+title;
-}
-function route(withScroll=true){
- const bits=(location.hash||'#/home').replace(/^#\/?/,'').split('/');
+const DB=window.NORMAL_ONE_DATA, L=DB.lessons, byId=Object.fromEntries(L.map(x=>[x.id,x]));
+const $=id=>document.getElementById(id), main=$('main');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const memory={};
+const load=k=>{if(Object.prototype.hasOwnProperty.call(memory,k))return memory[k];try{return JSON.parse(localStorage.getItem('normal-one-section1:'+k))}catch(e){return null}};
+const save=(k,v)=>{memory[k]=v;try{localStorage.setItem('normal-one-section1:'+k,JSON.stringify(v))}catch(e){}};
+const lessonQs=id=>DB.questions.filter(q=>q.topic===id);
+const digitalPast=DB.questions.filter(q=>q.paper);
+const practice=DB.questions.filter(q=>!q.paper);
+const paperQs=id=>digitalPast.filter(q=>q.paper===id);
+const mockA=()=>L.flatMap(l=>practice.filter(q=>q.topic===l.id).slice(0,2));
+const mockB=()=>L.flatMap(l=>[...digitalPast.filter(q=>q.topic===l.id).slice(0,1),...practice.filter(q=>q.topic===l.id).slice(-1)]);
+const questionsOf=scope=>scope.startsWith('lesson:')?lessonQs(scope.slice(7)):scope.startsWith('paper:')?paperQs(scope.slice(6)):scope==='mock:a'?mockA():scope==='mock:b'?mockB():[];
+const attempt=scope=>load('attempt:'+scope)||{answers:{},submitted:false};
+const complete=()=>L.filter(l=>attempt('lesson:'+l.id).submitted).length;
+const title=(t,sub,tag)=>`<div class="eyebrow">${esc(tag)}</div><h1 class="bigtitle">${esc(t)}</h1><p class="subtle">${esc(sub)}</p>`;
+const countBadge=n=>`<span class="tag">${n} QUESTIONS</span>`;
+function updateSide(){
+ $('lesson-nav').innerHTML=L.map((l,i)=>`<a data-lesson="${l.id}" href="#/lesson/${l.id}"><span class="n">${String(i+1).padStart(2,'0')}</span><span>${esc(l.title)}</span>${attempt('lesson:'+l.id).submitted?'<span class="tick">✓</span>':''}</a>`).join('');
+ const n=complete();$('progress-total').textContent=`${n} / 10`;$('progress-meter').style.width=`${10*n}%`;
+ const bits=(location.hash||'#/home').slice(2).split('/');
  const kind=bits[0],arg=bits[1];
- if(kind==='lesson')lesson(arg);else if(kind==='lessons')lessonsIndex();else if(kind==='past-exams')pastExams();else if(kind==='paper'&&arg)examScreen('past:'+arg);else if(kind==='mocks')mocks();else if(kind==='mock'&&arg)examScreen('mock:'+arg);else home();
- updateSidebar();$('sidebar').classList.remove('open');
- requestAnimationFrame(markMathOverflow);if(withScroll)window.scrollTo(0,0);
+ document.querySelectorAll('[data-nav],[data-lesson]').forEach(x=>x.classList.remove('active'));
+ if(kind==='lesson')document.querySelector(`[data-lesson="${arg}"]`)?.classList.add('active');
+ else document.querySelector(`[data-nav="${kind==='paper'?'past-exams':kind==='mock'?'mocks':kind}"]`)?.classList.add('active');
 }
-function markMathOverflow(){document.querySelectorAll('.formula-view').forEach(el=>{const hint=el.nextElementSibling;if(hint?.classList.contains('math-hint'))hint.hidden=el.scrollWidth<=el.clientWidth+3;});}
-window.addEventListener('resize',markMathOverflow);
-function refreshProgress(scope){
- const qs=scopeQuestions(scope),a=attempt(scope),n=qs.filter(q=>a.answers[q.id]!==undefined).length;
- const bar=$('quiz-progress');if(bar){bar.querySelector('.quiz-progress-line').innerHTML=`<span>Answered ${n} of ${qs.length}</span><span>${Math.round(n/Math.max(qs.length,1)*100)}% complete</span>`;bar.querySelector('.progress-track span').style.width=(n/qs.length*100)+'%';}
- const b=document.querySelector('[data-submit]');if(b)b.disabled=n!==qs.length;
+const badgeFor=q=>q.paper?`${q.year==='Year not shown'?'Year not shown':q.year} · ${q.number}`:q.source_page?`Section 1 · Page ${q.source_page}`:'Lecture practice';
+function home(){
+ const n=complete();main.innerHTML=`<section class="hero"><div><div class="eyebrow">SEVERAL VARIABLES · MATHEMATICS 3</div><h1>Normal One.<br>Rules. Questions. Grade.</h1><p>10 lessons with mathematical rules and digital questions. The new Section 1 handwritten lecture is fully added to the first lesson.</p><p class="arabic-slogan" dir="rtl" lang="ar">يارب نعدي والزمالك ياخد السادسه</p><div class="button-row"><a href="#/lesson/sv1" class="btn light">Start Section 1 →</a><a href="#/lessons" class="btn light">All lesson names</a><a href="#/past-exams" class="btn light">Digital exams</a></div></div><div class="hero-progress"><b>${n*10}%</b><small>COURSE PROGRESS</small></div></section>
+ <div class="stats"><div class="stat"><b>10</b><small>Several Variables lessons</small></div><div class="stat"><b>101</b><small>Digital question entries</small></div><div class="stat"><b>18</b><small>New Section 1 questions</small></div><div class="stat"><b>5</b><small>Digital exam sets</small></div></div>
+ <h2 class="section-title">The complete Several Variables course</h2><div class="grid">${L.map((l,i)=>lessonCard(l,i)).join('')}</div>`;
+ $('crumb').textContent='Overview / Several Variables';
 }
-document.addEventListener('change',ev=>{
- const input=ev.target.closest('[data-answer]');if(!input)return;
- const scope=input.dataset.answer,a=attempt(scope);if(a.submitted)return;
- a.answers[input.dataset.qid]=Number(input.value);put('attempt:'+scope,a);
- const card=input.closest('.question-card');card?.querySelectorAll('.choice').forEach(el=>el.classList.toggle('selected',el.contains(input)));
- refreshProgress(scope);
-});
-document.addEventListener('click',ev=>{
- const t=ev.target.closest('[data-submit],[data-retake],[data-jump]');if(t){
-  if(t.dataset.jump){ev.preventDefault();$(t.dataset.jump)?.scrollIntoView({behavior:'smooth',block:'start'});return}
-  if(t.dataset.retake){const scope=t.dataset.retake;put('attempt:'+scope,{answers:{},submitted:false});route(false);$('quiz')?.scrollIntoView();return}
-  const scope=t.dataset.submit,qs=scopeQuestions(scope),a=attempt(scope);if(a.submitted||qs.some(q=>a.answers[q.id]===undefined))return;
-  a.submitted=true;put('attempt:'+scope,a);
-  const correct=qs.filter(q=>a.answers[q.id]===q.answer).length;
-  const prev=best(scope);if(!prev||correct>prev.correct)put('best:'+scope,{correct,total:qs.length});
-  route(false);$('grade')?.scrollIntoView({behavior:'smooth',block:'center'});return;
- }
-});
-document.addEventListener('input',ev=>{
- if(ev.target.id==='lesson-search'){
-  const s=ev.target.value.toLowerCase().trim();let n=0;
-  document.querySelectorAll('.index-row').forEach(el=>{let visible=el.dataset.search.includes(s);el.hidden=!visible;if(visible)n++});
-  if(!n&&!$('no-lessons'))$('lesson-list')?.insertAdjacentHTML('beforeend','<div class="empty" id="no-lessons">No matching lesson found.</div>');
-  if(n)$('no-lessons')?.remove();
- }
-});
-$('mobile-menu').addEventListener('click',()=>$('sidebar').classList.toggle('open'));
-document.addEventListener('click',ev=>{if(ev.target.closest('.lesson-links a,.primary-nav a'))$('sidebar').classList.remove('open')});
+function lessonCard(l,i){const q=lessonQs(l.id);return `<article class="lesson-card"><div class="card-head"><span>LESSON ${String(i+1).padStart(2,'0')}</span><span>${attempt('lesson:'+l.id).submitted?'✓ COMPLETED':'RULES + QUIZ'}</span></div><h3>${esc(l.title)}</h3><p>${esc(l.description)}</p><div class="bottom"><span>${DB.rules[l.id].existing.length+(DB.rules[l.id].added||[]).length+DB.rules[l.id].definitions.length} rules · ${q.length} questions</span><a href="#/lesson/${l.id}">Open →</a></div></article>`}
+function lessonIndex(){main.innerHTML=title('Lesson names','All 10 Several Variables lectures. Choose a title to open its formula sheet and digital questions.','COURSE OUTLINE')+`<input class="search" id="search-lessons" placeholder="Find a lesson, e.g. Taylor, Green, spherical…"><div class="indexes" id="lesson-index">${L.map((l,i)=>`<a href="#/lesson/${l.id}" class="index-item" data-query="${esc((l.title+' '+l.description).toLowerCase())}"><span class="count">${String(i+1).padStart(2,'0')}</span><span><b>${esc(l.title)}</b><small>${lessonQs(l.id).length} questions · ${attempt('lesson:'+l.id).submitted?'completed':'not completed'}</small></span><span class="goto">Open →</span></a>`).join('')}</div>`;$('crumb').textContent='Courses / Lesson names';}
+function mathCard(x,i){return `<article class="formula-card"><h4><span class="mini-label">RULE ${String(i+1).padStart(2,'0')}</span> · ${esc(x.title)} ${x.page?`<span class="source-marker">(p. ${x.page})</span>`:''}</h4><div class="math-wrap" title="Selectable mathematical text">${x.mathml}</div><div class="tip">${esc(x.note||'')}</div></article>`}
+function lesson(id){const l=byId[id];if(!l){home();return;}
+ const n=L.indexOf(l)+1,r=DB.rules[id],extra=r.added||[],qu=lessonQs(id);
+ let special='';
+ if(extra.length){const groups=[...new Set(extra.map(x=>x.group))];special=`<div class="notes-banner"><b>Added source:</b> Section 1 handwritten lecture by M. Hammad (6 pages). All rules below are digitized as selectable mathematical text.</div><section class="first-new"><h3 class="section-title">New Section 1 rules</h3>${groups.map(g=>`<div class="rule-group"><h3>${esc(g)}</h3><div class="formula-grid">${extra.filter(x=>x.group===g).map((x,i)=>mathCard(x,i)).join('')}</div></div>`).join('')}</section>`;}
+ const qpast=qu.filter(q=>q.paper).length;
+ main.innerHTML=`<section class="banner"><div><span class="eyebrow">LESSON ${String(n).padStart(2,'0')} / 10 · SEVERAL VARIABLES</span><h1>${esc(l.title)}</h1><p>${esc(l.description)}</p></div><a class="btn light" data-jump="quiz" href="#quiz">Go to questions ↓</a></section>
+ <section class="reading" id="rules"><header><div><span class="eyebrow">SECTION 01 / FORMULAS & RULES</span><h2>Rules only</h2><p>No long lesson summary. Use the formulas, conditions, and short exam reminders below.</p></div><span class="tag">${extra.length+r.existing.length+r.definitions.length} RULES</span></header>
+ ${special}<h3 class="section-title">${extra.length?'More rules from your original lecture':'Core lesson formulas'}</h3><div class="formula-grid">${r.existing.map((x,i)=>mathCard(x,i)).join('')}</div><h3 class="section-title" style="margin-top:26px">Special cases & important conditions</h3><div class="rule-text-list">${r.definitions.map(x=>`<div class="rule-text"><strong>${esc(x.title)}</strong><span>${esc(x.text)}</span></div>`).join('')}</div></section>
+ <section class="quiz-panel" id="quiz"><header><div><span class="eyebrow">SECTION 02 / DIGITAL QUESTIONS</span><h2>End-of-lesson quiz</h2><p>${qu.length} questions: ${qu.length-qpast} lecture-based, ${qpast} past-exam entries.</p></div>${countBadge(qu.length)}</header>${quRenderer('lesson:'+id,qu)}</section>
+ <div class="button-row footer-buttons"><a class="btn outline" href="#/lessons">← Lesson index</a>${L[n]?`<a class="btn" href="#/lesson/${L[n].id}">Next lesson →</a>`:`<a class="btn" href="#/mocks">Try practice exams →</a>`}</div>`;
+ $('crumb').textContent=`Several Variables / Lesson ${n}`;
+}
+function paperIndex(){main.innerHTML=title('Digital past exams','Answer all questions before submission. Your grade and corrections appear only afterward.','DIGITAL EXAM CENTRE')+`<div class="warning"><b>Source note:</b> The sets below contain digitally transcribed Several Variables questions from the uploaded exam papers; some are selections, not full exam transcriptions. An undated source is labelled “Year not shown”.</div><div class="grid">${DB.papers.map(p=>{const qs=paperQs(p.id),best=load('best:paper:'+p.id);return `<article class="exam-card"><span class="tag">${esc(p.year)}</span><h3>${esc(p.title)}</h3><p>Choose answers, submit all questions, and see the mathematical corrections.</p><div class="meta">${qs.length} questions · ${qs.length} marks${best?` · Best ${best.correct}/${best.total}`:''}</div><a href="#/paper/${p.id}" class="btn">${attempt('paper:'+p.id).submitted?'Review exam':'Start digital exam'} →</a></article>`}).join('')}</div>`;$('crumb').textContent='Assessment / Past exams';}
+function mocks(){const arr=[{id:'a',title:'Several Variables — Practice Exam A',description:'20 lecture-based questions across all 10 topics.'},{id:'b',title:'Several Variables — Practice Exam B',description:'20 mixed questions from lectures and past papers.'}];main.innerHTML=title('Practice exams','Two additional digital exams for the entire Several Variables part.','FULL-PART PRACTICE')+`<div class="grid">${arr.map(x=>`<article class="exam-card"><span class="tag">FULL SEVERAL VARIABLES</span><h3>${x.title}</h3><p>${x.description}</p><div class="meta">20 questions · 20 marks</div><a href="#/mock/${x.id}" class="btn">Start / review →</a></article>`).join('')}</div>`;$('crumb').textContent='Assessment / Practice exams';}
+function quRenderer(scope,qu){const st=attempt(scope),count=qu.filter(q=>st.answers[q.id]!==undefined).length,done=st.submitted,correct=qu.filter(q=>st.answers[q.id]===q.answer).length;
+ const pct=done?Math.round(correct/qu.length*100):0;
+ const result=done?`<div class="scorepanel" id="result"><div class="percent"><b>${pct}%</b>${correct}/${qu.length} marks</div><div><h3>${pct>=85?'Excellent result':pct>=60?'Good progress':'Review these mistakes'}</h3><p>Results: ${correct} correct out of ${qu.length}. Review your corrections below and retake whenever you want.</p><button type="button" class="btn outline" data-retake="${esc(scope)}">↻ Retake</button></div></div>`:'';
+ return `<div class="progress-box" id="quiz-progress"><div class="line"><span>${done?'Exam submitted':`Answered ${count}/${qu.length}`}</span><span>${done?`${correct} correct`:`${Math.round(count/qu.length*100)}% complete`}</span></div><div class="meter"><i style="width:${done?100:count/qu.length*100}%"></i></div></div>${result}
+ <div class="question-list">${qu.map((q,i)=>{const chosen=st.answers[q.id];return `<article class="question"><div class="qhead"><span>QUESTION ${String(i+1).padStart(2,'0')} / ${qu.length}</span><span class="tag">${esc(badgeFor(q))}</span></div><h3>${esc(q.question)}</h3><div class="choices">${q.options.map((v,j)=>`<label class="choice ${chosen===j?'selected':''} ${done&&j===q.answer?'correct':''} ${done&&chosen===j&&j!==q.answer?'wrong':''}"><input type="radio" data-scope="${esc(scope)}" data-qid="${esc(q.id)}" name="option-${i}" value="${j}" ${chosen===j?'checked':''} ${done?'disabled':''}><span class="letter">${'ABCD'[j]}.</span><span>${esc(v)}</span></label>`).join('')}</div>${done?`<div class="explanation ${chosen===q.answer?'':'wrong'}"><b>${chosen===q.answer?'✓ Correct':`✕ Incorrect · Correct answer ${'ABCD'[q.answer]}`}</b>${esc(q.explanation)}</div>`:''}</article>`;}).join('')}</div><div class="submitbar">${done?'<small>Submitted. Correct answers and explanations are shown above.</small>':'<small id="submit-hint">Answer every question before submitting. Solutions remain hidden until then.</small>'}${done?`<button data-retake="${esc(scope)}" class="btn outline">Retake quiz</button>`:`<button data-submit="${esc(scope)}" class="btn" ${count<qu.length?'disabled':''}>Submit answers & show grade →</button>`}</div>`;}
+function examScreen(scope){const qu=questionsOf(scope),isPaper=scope.startsWith('paper:');if(!qu.length){paperIndex();return;}
+ const p=DB.papers.find(p=>p.id===scope.slice(6));const nm=isPaper?p?.title||'Past exam':`Practice Exam ${scope.endsWith('a')?'A':'B'}`;
+ main.innerHTML=`<a href="#/${isPaper?'past-exams':'mocks'}" class="btn outline" style="margin-bottom:16px">← Back to exams</a><div class="exam-banner"><span class="eyebrow">NORMAL ONE · ${isPaper?'DIGITAL PAST EXAM':'SEVERAL VARIABLES PRACTICE'}</span><h1>${esc(nm)}</h1><p>${qu.length} multiple-choice questions · 1 mark each · Feedback after submission</p></div><section class="quiz-panel" id="quiz"><header><div><h2>Digital exam</h2><p>Select all answers. Submit once you have finished.</p></div>${countBadge(qu.length)}</header>${quRenderer(scope,qu)}</section>`;$('crumb').textContent=`Assessment / ${nm}`;}
+function route(scroll=true){const [kind,arg]=(location.hash||'#/home').replace(/^#\/?/,'').split('/');if(kind==='home')home();else if(kind==='lessons')lessonIndex();else if(kind==='lesson')lesson(arg);else if(kind==='past-exams')paperIndex();else if(kind==='paper')examScreen('paper:'+arg);else if(kind==='mocks')mocks();else if(kind==='mock')examScreen('mock:'+arg);else home();updateSide();$('sidebar').classList.remove('open');if(scroll)window.scrollTo(0,0)}
+function updateQuizProgress(scope){const qu=questionsOf(scope),st=attempt(scope),n=qu.filter(q=>st.answers[q.id]!==undefined).length,b=$('quiz-progress');if(b){b.querySelector('.line').innerHTML=`<span>Answered ${n}/${qu.length}</span><span>${Math.round(n/qu.length*100)}% complete</span>`;b.querySelector('.meter i').style.width=`${n/qu.length*100}%`;}const btn=document.querySelector('[data-submit]');if(btn)btn.disabled=n!==qu.length;}
+document.addEventListener('change',ev=>{const input=ev.target.closest('[data-scope]');if(!input)return;const scope=input.dataset.scope,s=attempt(scope);if(s.submitted)return;s.answers[input.dataset.qid]=Number(input.value);save('attempt:'+scope,s);input.closest('.question')?.querySelectorAll('.choice').forEach(x=>x.classList.toggle('selected',x.contains(input)));updateQuizProgress(scope);});
+document.addEventListener('click',ev=>{const target=ev.target.closest('[data-retake],[data-submit],[data-jump]');if(!target)return;if(target.dataset.jump){ev.preventDefault();$(target.dataset.jump)?.scrollIntoView({behavior:'smooth'});return;}if(target.dataset.retake){save('attempt:'+target.dataset.retake,{answers:{},submitted:false});route(false);$('quiz')?.scrollIntoView();return;}const scope=target.dataset.submit,qu=questionsOf(scope),state=attempt(scope);if(state.submitted||qu.some(q=>state.answers[q.id]===undefined))return;state.submitted=true;save('attempt:'+scope,state);const correct=qu.filter(q=>state.answers[q.id]===q.answer).length;const best=load('best:'+scope);if(!best||best.correct<correct)save('best:'+scope,{correct,total:qu.length});route(false);$('result')?.scrollIntoView({behavior:'smooth',block:'center'});});
+document.addEventListener('input',ev=>{if(ev.target.id==='search-lessons'){const needle=ev.target.value.trim().toLowerCase();document.querySelectorAll('.index-item').forEach(el=>{el.hidden=!el.dataset.query.includes(needle);});}});
+$('menu').addEventListener('click',()=>$('sidebar').classList.toggle('open'));
+document.addEventListener('click',ev=>{if(ev.target.closest('.sidebar a'))$('sidebar').classList.remove('open')});
 window.addEventListener('hashchange',()=>route());
 route();
-})();
+});
